@@ -1,0 +1,8 @@
+command: ["uv", "run", "start-server"]
+# Databricks Apps listen on port 8000 by default.
+#
+# `agentbricks deploy` rewrites this file with the values of the workspace it deploys to:
+# tracing experiment, memory and session store names, run-state database. Do not copy a
+# generated app.yaml from one workspace to another; start from this clean version.
+#
+# Where the policies live (catalog, schema) is in config/policy.json, written by deploy.sh.

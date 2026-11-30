@@ -1,0 +1,15 @@
+[
+  {
+    "id": "databricks-claude",
+    "label": "Claude · Databricks-served",
+    "route": "unified",
+    "model": "system.ai.claude-sonnet-5-5"
+  },
+  {
+    "id": "foundry-claude",
+    "label": "Claude · Azure Foundry",
+    "route": "native_anthropic",
+    "model": "tmp-foundry-claude-test-haiku55",
+    "provider_service": "agent_ops_catalog.main.tmp_foundry_claude_test_a"
+  }
+]

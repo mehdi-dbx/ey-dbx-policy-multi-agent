@@ -1,0 +1,431 @@
+/* Canvas layout and look. Loaded after styles.css; overrides the template's three-column shell. */
+:root {
+  --page: #f9f7f4;
+  --ink: #1b3139;
+  --ink-soft: #55676d;
+  --ink-faint: #8a979b;
+  --line: #e4e2dd;
+  --line-strong: #d3d0c9;
+  --accent: #ff3621;
+  --accent-deep: #d92d1b;
+  --accent-soft: #fff0ed;
+  --brand: #ff3621;
+  --focus: #ff3621;
+  --danger: #c0392b;
+  --danger-soft: #fdecea;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  background-image: none;
+}
+
+/* Shell: canvas takes the room, chat is a fixed column on the right. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 16px;
+  align-items: stretch;
+  padding: 0 16px 16px;
+  height: calc(100vh - 104px);
+  min-height: 560px;
+}
+
+.right-rail,
+.mode-switcher,
+.capability-item[data-capability="tools"],
+#memory-tab-pipeline,
+#tools-pane {
+  display: none !important;
+}
+
+.canvas-panel {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.chat-panel {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+
+/* The template's left rail (saved conversations, memory, runtime status) becomes a drawer. */
+.left-rail {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(380px, 92vw);
+  padding: 16px;
+  overflow: auto;
+  background: var(--page);
+  border-right: 1px solid var(--line-strong);
+  box-shadow: 0 10px 40px rgba(27, 49, 57, 0.18);
+  transform: translateX(-104%);
+  transition: transform 180ms ease;
+}
+
+body.drawer-open .left-rail {
+  transform: none;
+}
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(27, 49, 57, 0.28);
+  border: 0;
+  display: none;
+}
+
+body.drawer-open .drawer-scrim {
+  display: block;
+}
+
+.drawer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.drawer-toggle:hover {
+  background: var(--hover);
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.legend .swatch-active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.legend .swatch-visited { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.legend .swatch-error { border-color: var(--danger); background: var(--danger-soft); }
+.legend .swatch-off { border-style: dashed; opacity: 0.6; }
+
+/* Canvas */
+.canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 760px;
+  padding: 14px;
+}
+
+.canvas-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 200ms ease;
+}
+
+.edge.is-lit {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.edge.is-travelling {
+  stroke-dasharray: 10 14;
+  animation: edge-travel 600ms linear 1;
+}
+
+@keyframes edge-travel {
+  from { stroke-dashoffset: 96; }
+  to { stroke-dashoffset: 0; }
+}
+
+.band {
+  position: relative;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--page);
+}
+
+.band-label {
+  margin: 0 0 8px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.band-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+
+.card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 104px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(27, 49, 57, 0.05);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.card-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.card-role {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.card-tech {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.card-code {
+  color: var(--ink-faint);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.card-live {
+  min-height: 17px;
+  margin: auto 0 0;
+  padding-top: 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.card.is-active {
+  border-color: var(--accent);
+  border-width: 2px;
+  padding: 9.5px 11.5px;
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 22px rgba(255, 54, 33, 0.18);
+  animation: card-pulse 1.2s ease-in-out infinite;
+}
+
+.card.is-active .card-live {
+  color: var(--accent-deep);
+}
+
+@keyframes card-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 22px rgba(255, 54, 33, 0.18); }
+  50% { box-shadow: 0 0 0 7px var(--accent-soft), 0 8px 26px rgba(255, 54, 33, 0.26); }
+}
+
+.card.is-visited {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-width: 2px;
+  padding: 9.5px 11.5px;
+}
+
+.card.is-visited::after {
+  content: "✓";
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card.is-error {
+  border-color: var(--danger);
+  border-width: 2px;
+  padding: 9.5px 11.5px;
+  background: var(--danger-soft);
+}
+
+.card.is-error .card-live {
+  color: var(--danger);
+}
+
+.card.is-off {
+  min-height: 0;
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+.card.is-off .card-live {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.is-active,
+  .edge.is-travelling {
+    animation: none;
+  }
+}
+
+/* Chat column */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.chip-row button {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chip-row button:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.zella-button {
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.zella-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.zella-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.message.zella .message-content {
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.message-note {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.composer-model select {
+  max-width: 200px;
+  text-overflow: ellipsis;
+}
+
+.composer-right {
+  margin-left: auto;
+  gap: 8px;
+}
+
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .chat-panel {
+    grid-column: 1;
+    grid-row: 2;
+    height: 70vh;
+  }
+
+  .legend {
+    display: none;
+  }
+}
+
+/* Header: keep it on one line whatever the host name length. */
+.brand-sub {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-actions {
+  flex-wrap: nowrap;
+}
+
+.legend li,
+.drawer-toggle {
+  white-space: nowrap;
+}
+
+@media (max-width: 1380px) {
+  .legend {
+    display: none;
+  }
+}
