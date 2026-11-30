@@ -23,30 +23,36 @@ fictional. What matters is the wiring, and that you can deploy it, read it and c
 
 ## 2. Architecture
 
+```mermaid
+flowchart TD
+    B["Builder<br/>browser"] --> A["One Databricks App<br/>UI + agents"]
+    Z["Zella<br/>chatbot"] --> A
+    A --> S["Sessions<br/>+ memory"]
+    A -->|MCP| T["Policy tools"]
+    A -->|LLM calls| G["Unity Gateway"]
+    G --> C["Claude<br/>Databricks or Foundry"]
 ```
-        Browser (builder)                              Zella (script or the UI's button)
-              │ workspace sign-in                               │ OAuth, service principal
-              ▼                                                 ▼
-┌──────────── ONE Databricks App (Agent Runtime) ─────────────────────────────────────┐
-│  GET /                 UI: chat + card canvas (static files, no build step)         │
-│  POST /api/invocations ◀── UI    input = {messages, actor, model}                   │
-│        │               ◀── Zella input = {messages, entry: "policy_query", model}   │
-│        │  streamed events: delta / message (chat) + node / edge (cards)             │
-│        ▼                                                                            │
-│  DurableAgentServer → runtime/adapter.py → agent/agent.py run_agent                 │
-│     Orchestrator (LangGraph)                                                        │
-│       classify ─▶ query  ─▶ Policy Query Agent  ◀── direct entry for Zella          │
-│                ─▶ author ─▶ Policy Author Agent                                     │
-│                ─▶ other  ─▶ "policy questions only"                                 │
-└───────┬──────────────┬───────────────┬──────────────────────────┬───────────────────┘
-        ▼              ▼               ▼ MCP                      ▼
-  Agent sessions  Agent memory   workspace MCP endpoint      Unity Gateway
-  (UI path only)  (UI path only) /api/2.0/mcp/functions/     ├ unified route → Claude served by Databricks
-        └── Lakebase ──┘         <catalog>/<schema>          └ native Anthropic route → Claude on Azure Foundry
-                                 → list_policies, get_policy
-                                 → table policies
-  MLflow tracing: one trace per request
+
+Inside the app:
+
+```mermaid
+flowchart LR
+    U["UI"] --> O["Orchestrator<br/>classify"]
+    O -->|query| Q["Policy Query<br/>Agent"]
+    O -->|author| P["Policy Author<br/>Agent"]
+    O -->|other| N["Declines"]
+    Z["Zella"] --> Q
 ```
+
+- **One app:** UI on `GET /`, agents on `POST /api/invocations`, hosted on Agent Runtime.
+- **Orchestrator:** a LangGraph graph; one model call classifies the request, then hands over.
+- **Zella:** enters at the Policy Query Agent and skips the orchestrator (`input.entry`).
+- **Sessions + memory:** managed stores on Lakebase, used on the UI path only.
+- **Policy tools:** `list_policies` and `get_policy`, two Unity Catalog functions served by the
+  workspace MCP endpoint `/api/2.0/mcp/functions/<catalog>/<schema>`. They read the `policies` table.
+- **Unity Gateway:** unified route for Claude served by Databricks, native Anthropic route for
+  Claude on Azure Foundry.
+- **Tracing:** MLflow, one trace per request.
 
 How this maps to the target architecture of the Solution Intent:
 
@@ -84,6 +90,11 @@ On your machine:
 
 ## 4. Deploy
 
+```mermaid
+flowchart LR
+    S1["1. Seed<br/>policies"] --> S2["2. Check<br/>MCP"] --> S3["3. Deploy<br/>app"] --> S4["4. Grants"] --> S5["5. App URL"]
+```
+
 ```bash
 databricks auth login --host https://<your-workspace> --profile <profile>
 ./deploy.sh <profile> <catalog> [schema] [sql-warehouse-id]     # schema defaults to policy_blueprint
@@ -108,6 +119,13 @@ The first deploy takes about three minutes. The app bills while it runs:
 `agentbricks deployments stop agent-bricks-policy-blueprint` when you are done.
 
 ## 5. Using your own Claude on Azure Foundry
+
+```mermaid
+flowchart LR
+    A["Agents"] --> M["agent/models.py<br/>picks the route"]
+    M -->|unified| D["Claude<br/>Databricks"]
+    M -->|native Anthropic| P["Provider<br/>service"] --> F["Claude<br/>Azure Foundry"]
+```
 
 The Foundry entry shipped in `config/models.json` points to a test deployment that will not
 exist on your workspace. To plug in yours:
@@ -191,6 +209,11 @@ Design choices worth knowing:
 
 ## 8. The event contract
 
+```mermaid
+flowchart LR
+    C["Agent code<br/>emits an event"] --> S["Event stream"] --> Q["Browser queue"] --> K["Card<br/>lights up"]
+```
+
 The canvas is driven only by events the running code emits (`agent/events.py`):
 
 ```json
@@ -225,6 +248,11 @@ The canvas is driven only by events the running code emits (`agent/events.py`):
   own scaling, release cycle or permissions; until then a module boundary costs nothing.
 
 ## 10. The Zella path
+
+```mermaid
+flowchart LR
+    Z["Zella<br/>service principal"] -->|OAuth| E["/api/invocations<br/>entry: policy_query"] --> Q["Policy Query<br/>Agent"] --> T["Policy tools"]
+```
 
 Zella is the employee chatbot. In the target architecture it reaches the Policy Query Agent
 directly. Here that is one field on the same endpoint:

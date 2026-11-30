@@ -75,29 +75,36 @@ the Databricks agent documentation). This blueprint uses the current path: Agent
 
 ## 5. Runtime view
 
+```mermaid
+flowchart TD
+    B["Builder<br/>browser"] --> A["One Databricks App<br/>UI + agents"]
+    Z["Zella<br/>chatbot"] --> A
+    A --> S["Sessions<br/>+ memory"]
+    A -->|MCP| T["Policy tools"]
+    A -->|LLM calls| G["Unity Gateway"]
+    G --> C["Claude<br/>Databricks or Foundry"]
 ```
-        Browser (builder)                              Zella (script or the UI's button)
-              │ workspace sign-in                               │ OAuth, service principal
-              ▼                                                 ▼
-┌──────────── ONE app: agent-bricks-policy-blueprint (Agent Runtime) ─────────────────┐
-│  GET /                 UI: chat + card canvas (static, no build step)               │
-│  POST /api/invocations ◀── UI    input = {messages, actor, model}                   │
-│        │               ◀── Zella input = {messages, entry: "policy_query", model}   │
-│        │  streamed events: delta / message (chat) + node / edge (cards)             │
-│        ▼                                                                            │
-│  DurableAgentServer → runtime/adapter.py → agent/agent.py run_agent                 │
-│     Orchestrator (LangGraph)                                                        │
-│       classify ─▶ query  ─▶ Policy Query Agent  ◀── direct entry for Zella          │
-│                ─▶ author ─▶ Policy Author Agent                                     │
-│                ─▶ other  ─▶ "policy questions only"                                 │
-└───────┬──────────────┬───────────────┬──────────────────────────┬───────────────────┘
-        ▼              ▼               ▼ MCP                      ▼
-  Agent sessions  Agent memory   /api/2.0/mcp/functions/     Unity Gateway
-  (UI path only)  (UI path only)  <catalog>/<schema>          ├ unified route → Claude served by Databricks
-        └── Lakebase ──┘          → list_policies, get_policy └ native Anthropic route → Claude on Azure Foundry
-                                  → table policies
-  MLflow tracing: one trace per request
+
+Inside the app:
+
+```mermaid
+flowchart LR
+    U["UI"] --> O["Orchestrator<br/>classify"]
+    O -->|query| Q["Policy Query<br/>Agent"]
+    O -->|author| P["Policy Author<br/>Agent"]
+    O -->|other| N["Declines"]
+    Z["Zella"] --> Q
 ```
+
+- **One app:** UI on `GET /`, agents on `POST /api/invocations`, hosted on Agent Runtime.
+- **Orchestrator:** a LangGraph graph; one model call classifies the request, then hands over.
+- **Zella:** enters at the Policy Query Agent and skips the orchestrator (`input.entry`).
+- **Sessions + memory:** managed stores on Lakebase, used on the UI path only.
+- **Policy tools:** `list_policies` and `get_policy`, two Unity Catalog functions served by the
+  workspace MCP endpoint `/api/2.0/mcp/functions/<catalog>/<schema>`. They read the `policies` table.
+- **Unity Gateway:** unified route for Claude served by Databricks, native Anthropic route for
+  Claude on Azure Foundry.
+- **Tracing:** MLflow, one trace per request.
 
 Why one app: every Databricks App has its own always-on compute, and the agent server takes one
 invocation handler. The agents are separate modules in one app. Giving one its own app later is a
